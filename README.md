@@ -12,7 +12,7 @@ handwriting in colour on every day and on a notes page for every meeting.
 <p>
   <img src="docs/note.png" width="32%" alt="A meeting's notes page">
   <img src="docs/keyboard.png" width="32%" alt="Typing a task with the on-screen keyboard">
-  <img src="docs/calendars.png" width="32%" alt="Calendars screen: accounts, holidays and iCloud calendar list">
+  <img src="docs/settings.png" width="32%" alt="Settings screen: accounts, holidays and iCloud calendar list">
 </p>
 
 *Screenshots are rendered on a computer with sample events.*
@@ -47,7 +47,8 @@ If that list makes you uneasy, don't install it.
 - **Handwriting in colour:** six ink colours, three tip sizes, a highlighter in four colours, an
   eraser and Undo. Every day has a writing area, and every meeting has its own notes pages.
 - **Typed tasks** per day, with an on-screen keyboard.
-- Dark lines on weekdays at 8:00 AM and 4:30 PM to mark the working day.
+- Dark lines on the Day screen mark the working day: 8:00 AM and 4:30 PM on weekdays unless you
+  change them.
 
 ## Install
 
@@ -61,7 +62,7 @@ You need a jailbroken Kindle Scribe Colorsoft that can run scriptlets (`.sh` fil
    first time it runs.
 3. Eject, then tap **Planner** in the Library.
 
-**To remove it:** use Disconnect for both calendars on the Calendars screen (that deletes the
+**To remove it:** use Disconnect for both calendars on the Settings screen (that deletes the
 saved sign-ins, which are not on USB storage), then delete `documents/Planner.sh` and the
 `planner` folder. Your handwriting is in `planner/ink`.
 
@@ -75,6 +76,10 @@ saved sign-ins, which are not on USB storage), then delete `documents/Planner.sh
 - Tap **Highlight** again to change the highlighter's colour. Holding the pen's side button
   highlights whatever tool is chosen.
 - The eraser removes whole strokes. The pen's eraser end works too.
+- The **Workday** row on the Settings screen sets the working-day lines: the tick box turns
+  them on or off, the day buttons choose which days get them, and - and + move the start and end
+  times a quarter of an hour at a time. (The setting is `planner/workday.conf`, which can also be
+  edited on a computer.)
 - **Exit** returns to the Kindle. The planner also leaves after 20 idle minutes so the Kindle can
   sleep.
 
@@ -85,14 +90,14 @@ while the planner is open. The Kindle's Wi-Fi must be on.
 
 **Microsoft 365.** Register an application in Microsoft Entra: single tenant, "Allow public
 client flows" on, delegated Microsoft Graph permission `Calendars.Read` (your organisation may
-need to grant consent). On the Calendars screen choose Connect and enter the application
+need to grant consent). On the Settings screen choose Connect and enter the application
 (client) ID and the tenant ID. The screen then shows a code: enter it at
 microsoft.com/devicelogin on your phone. Your organisation may block device-code sign-in; that
 is its decision and the planner does not work around it.
 
 **Apple iCloud.** Create an app-specific password at account.apple.com (Sign-In and Security).
-On the Calendars screen choose Connect and enter your Apple Account email and that password.
-Every calendar in the account is read; untick the ones you don't want on the Calendars screen.
+On the Settings screen choose Connect and enter your Apple Account email and that password.
+Every calendar in the account is read; untick the ones you don't want on the Settings screen.
 
 **Without typing on the Kindle.** The launcher puts a `calendars.conf.example` in the `planner`
 folder. Fill it in on a computer, save it as `planner/calendars.conf`, and start Planner. It sets

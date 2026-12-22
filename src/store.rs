@@ -4,6 +4,73 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 
 /// Writes a file whole: to a temporary name, flushed, then renamed over the old one.
+/// The dark lines that mark the working day on the Day screen. Times are minutes past midnight.
+/// Kept in `<data>/workday.conf`, which can also be edited by hand:
+///
+/// ```text
+/// lines on
+/// days mon tue wed thu fri
+/// start 8:00
+/// end 16:30
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Workday {
+    pub on: bool,
+    /// Monday first.
+    pub days: [bool; 7],
+    pub start: i32,
+    pub end: i32,
+}
+
+const DAY_WORDS: [&str; 7] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+
+impl Default for Workday {
+    fn default() -> Self {
+        Workday { on: true, days: [true, true, true, true, true, false, false], start: 8 * 60, end: 16 * 60 + 30 }
+    }
+}
+
+impl Workday {
+    /// Reads the settings text. Anything missing or not understood keeps its default.
+    pub fn parse(text: &str) -> Workday {
+        let mut w = Workday::default();
+        let time = |s: &str| -> Option<i32> {
+            let (h, m) = s.split_once(':').unwrap_or((s, "0"));
+            let (h, m) = (h.trim().parse::<i32>().ok()?, m.trim().parse::<i32>().ok()?);
+            ((0..=24).contains(&h) && (0..60).contains(&m) && h * 60 + m <= 24 * 60).then_some(h * 60 + m)
+        };
+        for line in text.lines() {
+            let line = line.trim().to_ascii_lowercase();
+            let (key, value) = line.split_once(char::is_whitespace).unwrap_or((line.as_str(), ""));
+            let value = value.trim();
+            match key {
+                "lines" => w.on = value != "off",
+                "days" => w.days = std::array::from_fn(|i| value.split([' ', ',']).any(|d| d == DAY_WORDS[i])),
+                "start" => w.start = time(value).unwrap_or(w.start),
+                "end" => w.end = time(value).unwrap_or(w.end),
+                _ => {}
+            }
+        }
+        if w.start >= w.end {
+            (w.start, w.end) = (Workday::default().start, Workday::default().end);
+        }
+        w
+    }
+
+    pub fn to_text(&self) -> String {
+        let days: Vec<&str> = (0..7).filter(|&i| self.days[i]).map(|i| DAY_WORDS[i]).collect();
+        format!("lines {}\ndays {}\nstart {}:{:02}\nend {}:{:02}\n", if self.on { "on" } else { "off" }, days.join(" "), self.start / 60, self.start % 60, self.end / 60, self.end % 60)
+    }
+
+    pub fn load(dir: &Path) -> Workday {
+        std::fs::read_to_string(dir.join("workday.conf")).map(|t| Workday::parse(&t)).unwrap_or_default()
+    }
+
+    pub fn save(&self, dir: &Path) -> std::io::Result<()> {
+        write_atomic(&dir.join("workday.conf"), self.to_text().as_bytes())
+    }
+}
+
 pub fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir)?;
@@ -85,6 +152,22 @@ impl Tasks {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn workday_settings() {
+        use super::Workday;
+        let d = Workday::default();
+        assert_eq!((d.on, d.start, d.end, d.days), (true, 480, 990, [true, true, true, true, true, false, false]));
+        assert_eq!(Workday::parse(&d.to_text()), d);
+        let w = Workday::parse("Lines off\r\ndays mon, wed sat\nstart 9\nend 17:45\nnonsense\n");
+        assert_eq!((w.on, w.start, w.end), (false, 540, 1065));
+        assert_eq!(w.days, [true, false, true, false, false, true, false]);
+        assert_eq!(Workday::parse(&w.to_text()), w);
+        // times that make no sense fall back to the usual day
+        assert_eq!(Workday::parse("start 18:00\nend 9:00\n"), d);
+        assert_eq!(Workday::parse("start 25:00\nend banana\n"), d);
+        assert_eq!(Workday::parse(""), d);
+    }
+
     use super::*;
 
     #[test]

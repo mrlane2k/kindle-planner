@@ -11,7 +11,7 @@
 use crate::gfx::{Align, Canvas, Color, Rect};
 use crate::ink::{self, Page, Stroke, Tool};
 use crate::platform::{Damage, Phase, Refresh};
-use crate::store::{Task, Tasks, MAX_TITLE};
+use crate::store::{Task, Tasks, Workday, MAX_TITLE};
 use crate::sync::{self, Event, HOLIDAYS, PERSONAL, WORK};
 use crate::holidays;
 use crate::date;
@@ -30,8 +30,8 @@ pub const HIGHLIGHTS: [Color; 4] = [Color(255, 235, 60), Color(150, 235, 130), C
 /// Tip sizes, fine to broad, in page units (26 is about 0.45 mm on the Scribe).
 /// Distance between the ruled lines of the writing areas: about 5 mm on the Scribe.
 const RULE: i32 = 31;
-/// The working day on weekdays, minutes past midnight: 8:00 AM to 4:30 PM.
-const WORKDAY: [i32; 2] = [8 * 60, 16 * 60 + 30];
+/// How far one tap of - or + moves a workday line, in minutes.
+const WORKDAY_STEP: i32 = 15;
 const PEN_WIDTHS: [u16; 3] = [14, 26, 48];
 const HIGHLIGHT_WIDTHS: [u16; 3] = [130, 221, 338];
 const ERASER_RADIUS: f32 = 60.0;
@@ -46,7 +46,7 @@ pub enum Tab {
     Day,
     Week,
     Month,
-    Calendars,
+    Settings,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -86,6 +86,11 @@ pub enum Action {
     Connect(usize),
     Disconnect(usize),
     ToggleHolidays,
+    /// The workday lines of the Day screen: all of them on or off, one weekday (0 = Monday)
+    /// on or off, and the start (0) or end (1) time moved by so many minutes.
+    ToggleWorkday,
+    ToggleWorkdayDay(usize),
+    WorkdayStep(usize, i32),
     /// Show or hide one of an account's calendars, by its id.
     ToggleCalendar(String),
     SyncNow,
@@ -173,6 +178,7 @@ pub struct App {
     pub quit: bool,
     /// Whether public holidays are shown (kept in the data folder's `no-holidays` marker).
     pub show_holidays: bool,
+    pub workday: Workday,
 }
 
 /// Draws in layout units and records what can be tapped.
@@ -284,6 +290,7 @@ impl App {
             input: None,
             quit: false,
             show_holidays: !dir.join("no-holidays").exists(),
+            workday: Workday::load(dir),
         };
         // Handwriting may go anywhere below the toolbar.
         let top = app.u(136);
@@ -371,11 +378,11 @@ impl App {
                     draw_toolbar(&mut ui, self.tool, self.size, self.highlight);
                     let events: Vec<&Event> = self.events.iter().filter(|e| e.day == self.day).collect();
                     let tasks: Vec<&Task> = self.tasks.for_day(self.day).collect();
-                    draw_day(&mut ui, self.day, self.today, &events, &tasks, hh);
+                    draw_day(&mut ui, self.day, self.today, &events, &tasks, &self.workday, hh);
                 }
                 Tab::Week => draw_week(&mut ui, self.day, self.today, &self.events, &self.tasks, hh),
                 Tab::Month => draw_month(&mut ui, self.day, self.today, &self.events, &self.tasks, hh),
-                Tab::Calendars => draw_calendars(&mut ui, &sync::calendars(PERSONAL), self.show_holidays, hh),
+                Tab::Settings => draw_settings(&mut ui, &sync::calendars(PERSONAL), self.show_holidays, &self.workday, hh),
             }
         }
         self.screen.px.copy_from_slice(&self.base.px);
@@ -461,7 +468,7 @@ impl App {
                 let (px, py) = self.press.take()?;
                 let (dx, dy) = (x - px, y - py);
                 if dx.abs() > self.u(160) && dy.abs() < self.u(110) {
-                    if self.input.is_some() || self.note.is_some() || self.tab == Tab::Calendars {
+                    if self.input.is_some() || self.note.is_some() || self.tab == Tab::Settings {
                         return None;
                     }
                     return self.act(Action::Step(if dx < 0 { 1 } else { -1 }));
@@ -624,6 +631,21 @@ impl App {
                 let events = std::mem::take(&mut self.events);
                 self.set_events(events);
             }
+            Action::ToggleWorkday | Action::ToggleWorkdayDay(_) | Action::WorkdayStep(..) => {
+                let w = &mut self.workday;
+                // The lines stay inside the hours the Day screen shows, start before end.
+                let (first, last) = (FIRST_HOUR * 60, (FIRST_HOUR + HOURS) * 60);
+                match a {
+                    Action::ToggleWorkday => w.on = !w.on,
+                    Action::ToggleWorkdayDay(i) if i < 7 => w.days[i] = !w.days[i],
+                    Action::WorkdayStep(0, by) => w.start = (w.start + by).clamp(first, w.end - WORKDAY_STEP),
+                    Action::WorkdayStep(1, by) => w.end = (w.end + by).clamp(w.start + WORKDAY_STEP, last),
+                    _ => {}
+                }
+                if let Err(e) = self.workday.save(&self.dir) {
+                    eprintln!("planner: could not save the workday setting: {e}");
+                }
+            }
             Action::SyncNow => sync::refresh(),
             Action::Exit => {
                 self.flush();
@@ -766,7 +788,7 @@ impl App {
 // ---- the screens ----
 
 fn draw_tabs(ui: &mut Ui, tab: Tab) {
-    for (i, (t, label, w)) in [(Tab::Day, "Day", 150), (Tab::Week, "Week", 150), (Tab::Month, "Month", 150), (Tab::Calendars, "Calendars", 190)].into_iter().enumerate()
+    for (i, (t, label, w)) in [(Tab::Day, "Day", 150), (Tab::Week, "Week", 150), (Tab::Month, "Month", 150), (Tab::Settings, "Settings", 190)].into_iter().enumerate()
     {
         ui.button(20 + i as i32 * 160, 12, w, 54, label, t == tab, Action::Go(t));
     }
@@ -816,7 +838,7 @@ fn note_for(e: &Event) -> Note {
     Note { key: e.key.clone(), title: e.title.clone(), sub: format!("{}  |  {}", date::long(e.day), event_time(e)), source: e.source, page: 0 }
 }
 
-fn draw_day(ui: &mut Ui, day: i32, today: i32, events: &[&Event], tasks: &[&Task], hh: i32) {
+fn draw_day(ui: &mut Ui, day: i32, today: i32, events: &[&Event], tasks: &[&Task], workday: &Workday, hh: i32) {
     draw_stepper(ui, 142, &date::long(day), day == today, day != today);
     let y0 = 218;
 
@@ -838,9 +860,9 @@ fn draw_day(ui: &mut Ui, day: i32, today: i32, events: &[&Event], tasks: &[&Task
             ui.hline(90, gy + hour_h / 2, 510, Color::gray(228));
         }
     }
-    // Weekdays: a dark line where the working day starts and ends.
-    if date::weekday(day) < 5 {
-        for minute in WORKDAY {
+    // Working days: a dark line where the working day starts and ends.
+    if workday.on && workday.days[date::weekday(day).rem_euclid(7) as usize] {
+        for minute in [workday.start, workday.end] {
             let offset = minute - FIRST_HOUR * 60;
             if (0..=HOURS * 60).contains(&offset) {
                 ui.fill(90, grid_top + offset * hour_h / 60 - 1, 510, 4, Color::gray(40));
@@ -1026,8 +1048,8 @@ fn checkbox(ui: &mut Ui, x: i32, y: i32, on: bool, c: Color) {
     }
 }
 
-fn draw_calendars(ui: &mut Ui, personal: &[sync::CalendarInfo], show_holidays: bool, hh: i32) {
-    ui.text(24, 84, 700, 56, "Calendars", 34, true, Color::BLACK, Align::Left);
+fn draw_settings(ui: &mut Ui, personal: &[sync::CalendarInfo], show_holidays: bool, workday: &Workday, hh: i32) {
+    ui.text(24, 84, 700, 56, "Settings", 34, true, Color::BLACK, Align::Left);
     ui.button(780, 86, 200, 54, "Sync now", false, Action::SyncNow);
     for i in [WORK, PERSONAL] {
         let y = 164 + i as i32 * 220;
@@ -1047,8 +1069,21 @@ fn draw_calendars(ui: &mut Ui, personal: &[sync::CalendarInfo], show_holidays: b
     checkbox(ui, 24, 621, show_holidays, SOURCE_COLORS[HOLIDAYS]);
     ui.text(70, 612, 700, 52, "US holidays", 26, true, SOURCE_COLORS[HOLIDAYS], Align::Left);
     ui.hit(24, 612, 700, 54, Action::ToggleHolidays);
+    // The Day screen's workday lines: on or off, which days, and from when to when.
+    let wy = 668;
+    checkbox(ui, 24, wy + 9, workday.on, Color::gray(40));
+    ui.text(70, wy, 130, 52, "Workday", 26, true, Color::gray(40), Align::Left);
+    ui.hit(24, wy, 170, 54, Action::ToggleWorkday);
+    for (i, letter) in ["M", "T", "W", "T", "F", "S", "S"].into_iter().enumerate() {
+        ui.button(204 + i as i32 * 46, wy + 4, 42, 46, letter, workday.days[i], Action::ToggleWorkdayDay(i));
+    }
+    for (which, x, minutes) in [(0, 540, workday.start), (1, 766, workday.end)] {
+        ui.button(x, wy + 4, 42, 46, "-", false, Action::WorkdayStep(which, -WORKDAY_STEP));
+        ui.text(x + 44, wy, 126, 52, &date::hhmm(minutes), 20, false, Color::BLACK, Align::Center);
+        ui.button(x + 172, wy + 4, 42, 46, "+", false, Action::WorkdayStep(which, WORKDAY_STEP));
+    }
     // The iCloud account's calendars: tap one to hide it or show it again.
-    let mut y = 680;
+    let mut y = 736;
     if !personal.is_empty() {
         ui.text(24, y, 956, 44, "iCloud calendars shown (tap to change)", 26, true, SOURCE_COLORS[PERSONAL], Align::Left);
         y += 52;
@@ -1334,12 +1369,55 @@ mod tests {
     }
 
     #[test]
+    fn workday_lines_are_configurable() {
+        let (mut a, dir) = app("workday");
+        // The dark line is 4 units tall; a plain hour line is one pixel.
+        let dark_rows = |a: &App| (a.h / 5..a.h).filter(|&y| a.base.pixel(a.w * 300 / 1000, y) == Color::gray(40)).count();
+        a.day = date::from_ymd(2026, 12, 23); // a Wednesday with nothing at 8:00 or 4:30
+        a.set_events(Vec::new());
+        a.show_holidays = false;
+        a.set_events(Vec::new());
+        a.act(Action::Go(Tab::Day));
+        let both = dark_rows(&a);
+        assert!(both >= 6, "two lines: {both} rows");
+        // off for Wednesdays only
+        a.act(Action::Go(Tab::Settings));
+        tap(&mut a, |x| *x == Action::ToggleWorkdayDay(2));
+        a.act(Action::Go(Tab::Day));
+        assert_eq!(dark_rows(&a), 0);
+        a.act(Action::Step(1));
+        assert_eq!(dark_rows(&a), both, "Thursday still has them");
+        // times move in steps, stay in order and inside the hours shown
+        a.act(Action::Go(Tab::Settings));
+        tap(&mut a, |x| *x == Action::WorkdayStep(0, WORKDAY_STEP));
+        tap(&mut a, |x| *x == Action::WorkdayStep(1, -WORKDAY_STEP));
+        assert_eq!((a.workday.start, a.workday.end), (8 * 60 + 15, 16 * 60 + 15));
+        for _ in 0..60 {
+            a.act(Action::WorkdayStep(0, WORKDAY_STEP));
+        }
+        assert_eq!(a.workday.start, a.workday.end - WORKDAY_STEP);
+        for _ in 0..60 {
+            a.act(Action::WorkdayStep(1, WORKDAY_STEP));
+            a.act(Action::WorkdayStep(0, -WORKDAY_STEP));
+        }
+        assert_eq!((a.workday.start, a.workday.end), (FIRST_HOUR * 60, (FIRST_HOUR + HOURS) * 60));
+        // all off, and remembered by a new start
+        tap(&mut a, |x| *x == Action::ToggleWorkday);
+        a.act(Action::Go(Tab::Day));
+        assert_eq!(dark_rows(&a), 0);
+        let again = App::new(1000, 1334, &dir);
+        assert_eq!(again.workday, a.workday);
+        assert!(!again.workday.on && !again.workday.days[2]);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
     fn holidays_show_and_can_be_turned_off() {
         let (mut a, dir) = app("holidays");
         let christmas = date::from_ymd(2026, 12, 25);
         let has = |a: &App| a.events.iter().any(|e| e.day == christmas && e.title == "Christmas Day" && e.source == HOLIDAYS);
         assert!(has(&a), "on by default");
-        a.act(Action::Go(Tab::Calendars));
+        a.act(Action::Go(Tab::Settings));
         tap(&mut a, |x| *x == Action::ToggleHolidays);
         assert!(!has(&a) && !a.show_holidays);
         assert!(a.events.iter().any(|e| e.source == WORK), "the other calendars stay");

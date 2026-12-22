@@ -235,7 +235,7 @@ pub fn set_cached(i: usize, events: Vec<Event>) {
     changed();
 }
 
-/// One of an account's calendars, as the Calendars screen lists them.
+/// One of an account's calendars, as the Settings screen lists them.
 #[derive(Clone, Debug, PartialEq)]
 pub struct CalendarInfo {
     pub id: String,
@@ -352,7 +352,7 @@ pub fn import_file(path: &std::path::Path) -> bool {
     let mut any = false;
     if let Some((client, tenant)) = microsoft {
         let ok = configure(WORK, &client, &tenant);
-        eprintln!("planner: calendars.conf: Microsoft 365 {}", if ok { "accepted; sign in with the code on the Calendars screen" } else { "rejected: check the two IDs" });
+        eprintln!("planner: calendars.conf: Microsoft 365 {}", if ok { "accepted; sign in with the code on the Settings screen" } else { "rejected: check the two IDs" });
         any = true;
     }
     if let Some((email, password)) = apple {

@@ -428,10 +428,10 @@ pub fn run(data: &Path) -> Result<(), String> {
     eprintln!("planner: pen mode {}", if display.pen_allowed { "on" } else if display.mtk { "off (input.conf)" } else { "unavailable (not a MediaTek screen driver)" });
     sync::init("/var/local/planner-private".into(), true);
     let mut app = App::new(display.w, display.h, data);
-    // Accounts copied over USB: set up, the file deleted, and the Calendars screen shown, where
+    // Accounts copied over USB: set up, the file deleted, and the Settings screen shown, where
     // Microsoft's sign-in code appears.
     if sync::import_file(&data.join("calendars.conf")) {
-        app.tab = crate::app::Tab::Calendars;
+        app.tab = crate::app::Tab::Settings;
     }
     app.render();
     let first = app.full(Refresh::Full);

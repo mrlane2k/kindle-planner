@@ -6,7 +6,7 @@
 #    Apple password must not stay on storage any computer can read over USB.
 #    The sign-in details are kept in the Kindle's private storage instead.
 #
-# Work: Microsoft 365. The tenant ID is optional. After the import, the Calendars
+# Work: Microsoft 365. The tenant ID is optional. After the import, the Settings
 # screen shows a code to enter at microsoft.com/devicelogin on your phone.
 microsoft-client-id =
 microsoft-tenant-id =

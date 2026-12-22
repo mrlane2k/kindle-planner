@@ -85,7 +85,7 @@ fn shots(out: &Path, w: i32, h: i32) -> Result<(), String> {
         app.settle();
         save_png(app.frame(), &out.join("note.png"))?;
     }
-    // The Calendars screen with an account's calendars listed, one of them hidden.
+    // The Settings screen with an account's calendars listed, one of them hidden.
     let mut personal: Vec<sync::Event> = app::demo_events(app.day).into_iter().filter(|e| e.source == sync::PERSONAL).collect();
     for (n, e) in personal.iter_mut().enumerate() {
         let (id, name) = [("c-01", "Home"), ("c-02", "Family"), ("c-03", "US Holidays")][n % 3];
@@ -93,7 +93,7 @@ fn shots(out: &Path, w: i32, h: i32) -> Result<(), String> {
     }
     sync::set_cached(sync::PERSONAL, personal);
     sync::toggle_calendar("c-03");
-    for (tab, name) in [(Tab::Week, "week.png"), (Tab::Month, "month.png"), (Tab::Calendars, "calendars.png")] {
+    for (tab, name) in [(Tab::Week, "week.png"), (Tab::Month, "month.png"), (Tab::Settings, "settings.png")] {
         app.act(Action::Go(tab));
         save_png(app.frame(), &out.join(name))?;
     }
