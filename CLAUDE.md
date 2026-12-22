@@ -25,7 +25,7 @@ After changing anything visible, render `--shots` and look at the PNGs: that is 
 
 ## Releases
 
-`.github/workflows/build.yml` runs `./build.sh` on a macOS runner for every push and pull request and uploads `Planner.sh` as a workflow artifact. Pushing a tag `vX.Y.Z` that matches `version` in `Cargo.toml` also publishes a GitHub release with `Planner.sh`, the zip, `calendars.conf.example` and checksums. To release: bump `version` in `Cargo.toml` (and `Cargo.lock` via a build), commit, then `git tag vX.Y.Z && git push origin main vX.Y.Z`. The repository is public at github.com/mrlane2k/kindle-planner; commits there use the owner's GitHub no-reply address (set in this repo's git config).
+`.github/workflows/build.yml` runs `./build.sh` on a Linux runner (Zig 0.17.1 from PyPI; GitHub's macOS runners never picked the job up) for every push and pull request and uploads `Planner.sh` as a workflow artifact. Pushing a tag `vX.Y.Z` that matches `version` in `Cargo.toml` also publishes a GitHub release with `Planner.sh`, the zip, `calendars.conf.example` and checksums. To release: bump `version` in `Cargo.toml` (and `Cargo.lock` via a build), commit, then `git tag vX.Y.Z && git push origin main vX.Y.Z`. The repository is public at github.com/mrlane2k/kindle-planner; commits there use the owner's GitHub no-reply address (set in this repo's git config).
 
 ## Device status
 
