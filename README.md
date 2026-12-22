@@ -54,7 +54,8 @@ If that list makes you uneasy, don't install it.
 You need a jailbroken Kindle Scribe Colorsoft that can run scriptlets (`.sh` files in the
 `documents` folder).
 
-1. Get `Planner.sh`: build it yourself (see [Build](#build)), which gives you `dist/Planner.sh`.
+1. Get `Planner.sh` from the [latest release](https://github.com/mrlane2k/kindle-planner/releases/latest),
+   or build it yourself (see [Build](#build)), which gives you `dist/Planner.sh`.
 2. Connect the Kindle by USB and copy `Planner.sh` into its `documents` folder. That one file is
    everything: it unpacks the app to a `planner` folder at the top of the Kindle's storage the
    first time it runs.
@@ -140,6 +141,8 @@ cargo test                       # everything that can be checked on a computer
 cargo run -- --shots shots/      # a PNG of every screen, with sample events
 ./build.sh                       # dist/Planner.sh and dist/Planner-<version>.zip
 ```
+
+Releases are built by GitHub Actions (`.github/workflows/build.yml`) when a version tag is pushed.
 
 `build.sh` needs Rust 1.97.1 with the `armv7-unknown-linux-musleabihf` target, Zig (used as the
 ARM C compiler and linker) and Python 3. It has only been run on a Mac.

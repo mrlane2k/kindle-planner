@@ -23,6 +23,10 @@ After changing anything visible, render `--shots` and look at the PNGs: that is 
 
 `dist/` is build output, but the owner also keeps a filled-in `calendars.conf` there (it holds an Apple app-specific password): do not read, print, delete or commit it.
 
+## Releases
+
+`.github/workflows/build.yml` runs `./build.sh` on a macOS runner for every push and pull request and uploads `Planner.sh` as a workflow artifact. Pushing a tag `vX.Y.Z` that matches `version` in `Cargo.toml` also publishes a GitHub release with `Planner.sh`, the zip, `calendars.conf.example` and checksums. To release: bump `version` in `Cargo.toml` (and `Cargo.lock` via a build), commit, then `git tag vX.Y.Z && git push origin main vX.Y.Z`. The repository is public at github.com/mrlane2k/kindle-planner; commits there use the owner's GitHub no-reply address (set in this repo's git config).
+
 ## Device status
 
 The app is in use on one Scribe Colorsoft (1986x2648, 32 bpp, rotation 3, MediaTek driver, firmware 5.20.1.0.2). Confirmed there by the owner: the launcher, UI pause and restore, touch, pen ink with the low-latency pen mode, and both calendar syncs. Changes can only be tested on the host; the owner copies `dist/Planner.sh` to the Kindle and sends back `planner/planner.log`. Say plainly which changes have not run on the device. The log never records event titles, tokens or passwords; keep it that way.
