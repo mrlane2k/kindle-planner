@@ -1,0 +1,6 @@
+target/
+dist/
+.DS_Store
+# Never commit a filled-in accounts file or a device log.
+calendars.conf
+*.log

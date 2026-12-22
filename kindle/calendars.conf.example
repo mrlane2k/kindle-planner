@@ -1,0 +1,17 @@
+# Calendar accounts for the Planner, so you need not type them on the Kindle.
+#
+# 1. Fill in the accounts you want (delete or leave blank the ones you don't).
+# 2. Save this file as  calendars.conf  in the Kindle's  planner  folder.
+# 3. Start Planner. It sets the accounts up, then DELETES calendars.conf, because the
+#    Apple password must not stay on storage any computer can read over USB.
+#    The sign-in details are kept in the Kindle's private storage instead.
+#
+# Work: Microsoft 365. The tenant ID is optional. After the import, the Calendars
+# screen shows a code to enter at microsoft.com/devicelogin on your phone.
+microsoft-client-id =
+microsoft-tenant-id =
+
+# Personal: Apple iCloud. Use an app-specific password from account.apple.com,
+# never your real Apple Account password.
+apple-email =
+apple-password =

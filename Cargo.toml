@@ -1,0 +1,31 @@
+[package]
+name = "planner"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "MIT"
+description = "Colour day/week/month planner with handwriting for the Kindle Scribe Colorsoft"
+build = "build.rs"
+
+# kindle: the device build (FBInk display, evdev pen and touch). Linux on ARM only:
+#   cargo build --release --target armv7-unknown-linux-musleabihf --features kindle
+# Without it the same app runs headless on a computer: tests and PNG screenshots.
+[features]
+default = []
+kindle = []
+
+[dependencies]
+fontdue = "0.9"
+libc = "0.2"
+png = "0.17"
+roxmltree = "0.20"
+serde_json = "1"
+sha2 = "0.10"
+
+[build-dependencies]
+cc = "1"
+
+[profile.release]
+opt-level = 3
+panic = "abort"
+strip = true
